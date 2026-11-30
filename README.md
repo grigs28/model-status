@@ -26,6 +26,8 @@ Single-page web UI, 5-second polling, bilingual (中文 / English).
   "title": "Model Service Status",
   "port": 8083,
   "refresh": 5,
+  "models_ttl": 1800,
+  "balance_ttl": 600,
   "services": [
     { "name": "Inkling-2-Mini", "base": "http://127.0.0.1:5563",
       "note": "GPU3 · qwen-3", "gpu": 3,
@@ -40,6 +42,8 @@ Single-page web UI, 5-second polling, bilingual (中文 / English).
 |---|---|
 | `port` | Panel listen port (default 8083). Restart the service to apply. |
 | `refresh` | Auto-refresh interval in seconds (2-600, default 5). |
+| `models_ttl` | Upstream `/v1/models` cache in seconds (60-86400, default 1800). |
+| `balance_ttl` | Balance query cache in seconds (60-86400, default 600). |
 | `base` | OpenAI-compatible base URL. Both `…/v1` and `…` work (the client appends `/models` correctly). |
 | `api_key` | Sent as `Authorization: Bearer …` (needed for DeepSeek etc.). Never echoed back by the API. |
 | `metrics` | `false` to skip `/metrics`; third-party hosts are skipped automatically anyway. |
@@ -88,6 +92,8 @@ or use the bundled unit `model-status.service`.
   "title": "模型服务状态",
   "port": 8083,
   "refresh": 5,
+  "models_ttl": 1800,
+  "balance_ttl": 600,
   "services": [
     { "name": "Inkling-2-Mini", "base": "http://127.0.0.1:5563",
       "note": "GPU3 · qwen-3", "gpu": 3,
@@ -102,6 +108,8 @@ or use the bundled unit `model-status.service`.
 |---|---|
 | `port` | 面板监听端口（默认 8083），改后重启服务生效 |
 | `refresh` | 页面自动刷新间隔（2~600 秒，默认 5） |
+| `models_ttl` | 上游 `/v1/models` 查询缓存（60~86400 秒，默认 1800） |
+| `balance_ttl` | 余额查询缓存（60~86400 秒，默认 600） |
 | `base` | OpenAI 兼容地址，带不带 `/v1` 都可以 |
 | `api_key` | 以 `Authorization: Bearer` 发送（DeepSeek 等需要）；接口不会回显 |
 | `metrics` | 设 `false` 不抓 `/metrics`；外部地址本来就会自动跳过 |

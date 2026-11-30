@@ -173,7 +173,7 @@ def _gpu_query(idx: int) -> dict | None:
 
 
 def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_private: bool = False,
-          include_detail: bool = False) -> dict:
+          include_detail: bool = False, models_ttl: int = 1800, balance_ttl: int = 600) -> dict:
     # 默认只构造公开字段；base/note/内部错误只有带令牌的调用方才拿得到
     # 余额与详情按需单独开放（内网面板需要展示）
     name = svc.get("name") or f"service-{idx + 1}"
@@ -206,7 +206,7 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
     mkey = (base, svc.get("api_key", ""))
     mc = _models_cache.get(mkey)
     now_m = time.time()
-    if mc and now_m - mc[0] < (MODELS_TTL if mc[1] else 60):
+    if mc and now_m - mc[0] < (models_ttl if mc[1] else 60):
         if not mc[1]:
             return fail("unreachable", mc[2])
         res["up"] = True
@@ -278,7 +278,7 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
     if include_balance and key and host == "api.deepseek.com":
         try:
             cached = _bal_cache.get(name)
-            if cached and time.time() - cached[0] < 600:
+            if cached and time.time() - cached[0] < balance_ttl:
                 res.update(cached[1])
                 return res
             bj = json.loads(http_get("https://api.deepseek.com/user/balance", api_key=key))
@@ -324,12 +324,16 @@ def status(request: Request):
     cfg = load_config()
     admin = _token_ok(request)
     internal = _internal_client(request)
+    models_ttl = int(cfg.get("models_ttl", 1800))
+    balance_ttl = int(cfg.get("balance_ttl", 600))
     return {"title": cfg.get("title", "模型服务状态"),
             "refresh": cfg.get("refresh", 5),
             "services": [probe(s, idx,
                                include_balance=(admin or internal),
                                include_detail=(admin or internal),
-                               include_private=admin)
+                               include_private=admin,
+                               models_ttl=models_ttl,
+                               balance_ttl=balance_ttl)
                          for idx, s in enumerate(cfg.get("services", []))]}
 
 
@@ -355,6 +359,15 @@ def _validate_config(payload) -> dict:
         if not (2 <= refresh <= 600):
             raise HTTPException(400, "refresh 需在 2~600 秒之间")
         out["refresh"] = refresh
+    for key, lo, hi in (("models_ttl", 60, 86400), ("balance_ttl", 60, 86400)):
+        if payload.get(key) is not None:
+            try:
+                v = int(payload[key])
+            except (TypeError, ValueError):
+                raise HTTPException(400, f"{key} 必须是整数")
+            if not (lo <= v <= hi):
+                raise HTTPException(400, f"{key} 需在 {lo}~{hi} 秒之间")
+            out[key] = v
     for i, svc in enumerate(payload["services"]):
         if not isinstance(svc, dict):
             raise HTTPException(400, f"services[{i}] 必须是对象")
@@ -432,7 +445,9 @@ def get_config(request: Request):
         d["has_key"] = bool(sv.get("api_key"))
         out.append(d)
     return {"title": cfg.get("title", "模型服务状态"),
-            "port": cfg.get("port", 8083), "refresh": cfg.get("refresh", 5), "services": out}
+            "port": cfg.get("port", 8083), "refresh": cfg.get("refresh", 5),
+            "models_ttl": cfg.get("models_ttl", 1800), "balance_ttl": cfg.get("balance_ttl", 600),
+            "services": out}
 
 
 @app.post("/api/admin/restart")
