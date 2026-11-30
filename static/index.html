@@ -88,6 +88,11 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
 .stat{background:var(--card);padding:9px 11px}
 .stat b{display:block;font:600 15px/1.2 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
 .stat span{font-size:10.5px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+.kv-row{display:flex;align-items:center;gap:10px;margin-top:15px}
+.kv-row .seg-meter{flex:1;margin-top:0}
+.kv-pct{font:600 11px/1 var(--mono);color:var(--cyan);letter-spacing:.08em;flex:none;white-space:nowrap}
+.kv-pct.warn{color:var(--yellow)}
+.kv-pct.bad{color:var(--red)}
 .seg-meter{display:flex;gap:3px;margin-top:15px}
 .seg{flex:1;height:7px;background:rgba(0,240,255,.10)}
 .seg.on{background:var(--cyan);box-shadow:0 0 8px rgba(0,240,255,.8)}
@@ -344,7 +349,11 @@ function card(s, idx) {
     const lvl = kvPct >= 90 ? 'bad' : kvPct >= 70 ? 'warn' : '';
     const meter = el('div', 'seg-meter');
     for (let i = 0; i < segs; i++) meter.append(el('div', 'seg' + (i < on ? ' on ' + lvl : '')));
-    c.append(meter);
+    const kvRow = el('div', 'kv-row');
+    const kvLabel = el('span', 'kv-pct' + (lvl ? ' ' + lvl : ''));
+    kvLabel.textContent = 'KV ' + kvPct.toFixed(0) + '%';
+    kvRow.append(meter, kvLabel);
+    c.append(kvRow);
   }
 
   if (s.gpu) {
