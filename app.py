@@ -325,6 +325,7 @@ def status(request: Request):
     admin = _token_ok(request)
     internal = _internal_client(request)
     return {"title": cfg.get("title", "模型服务状态"),
+            "refresh": cfg.get("refresh", 5),
             "services": [probe(s, idx,
                                include_balance=(admin or internal),
                                include_detail=(admin or internal),
@@ -346,6 +347,14 @@ def _validate_config(payload) -> dict:
         if not (1024 <= port <= 65535):
             raise HTTPException(400, "port 需在 1024~65535 之间")
         out["port"] = port
+    if payload.get("refresh") is not None:
+        try:
+            refresh = int(payload["refresh"])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "refresh 必须是整数")
+        if not (2 <= refresh <= 600):
+            raise HTTPException(400, "refresh 需在 2~600 秒之间")
+        out["refresh"] = refresh
     for i, svc in enumerate(payload["services"]):
         if not isinstance(svc, dict):
             raise HTTPException(400, f"services[{i}] 必须是对象")
@@ -423,7 +432,7 @@ def get_config(request: Request):
         d["has_key"] = bool(sv.get("api_key"))
         out.append(d)
     return {"title": cfg.get("title", "模型服务状态"),
-            "port": cfg.get("port", 8083), "services": out}
+            "port": cfg.get("port", 8083), "refresh": cfg.get("refresh", 5), "services": out}
 
 
 @app.post("/api/admin/restart")
