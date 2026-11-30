@@ -1,6 +1,10 @@
 {
   "title": "模型服务状态",
+  "host": "0.0.0.0",
   "port": 8083,
+  "refresh": 5,
+  "models_ttl": 1800,
+  "balance_ttl": 600,
   "services": [
     {
       "name": "Inkling-2-Mini",

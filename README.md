@@ -40,6 +40,7 @@ Single-page web UI, 5-second polling, bilingual (中文 / English).
 
 | Field | Meaning |
 |---|---|
+| `host` | Bind address (default `0.0.0.0`). Set a LAN IP or `127.0.0.1` behind a reverse proxy to reduce exposure. |
 | `port` | Panel listen port (default 8083). Restart the service to apply. |
 | `refresh` | Auto-refresh interval in seconds (2-600, default 5). |
 | `models_ttl` | Upstream `/v1/models` cache in seconds (60-86400, default 1800). |
@@ -56,6 +57,7 @@ without typing — remove that line if you want it protected.
 
 ### Security notes
 
+- The panel is an intranet tool: balance/detail are only returned to private/loopback clients; config writes require `Bearer STATUS_TOKEN`; the token is not inlined by default.
 - Config API requires `Bearer STATUS_TOKEN` (`hmac.compare_digest`), fails closed when unset.
 - `detail` / `base` are validated (http/https only, no link-local/metadata addresses, no redirects, 1 MB response cap).
 - Uploaded/queried content is rendered with `textContent` / escaped before `innerHTML`.
@@ -106,6 +108,7 @@ or use the bundled unit `model-status.service`.
 
 | 字段 | 说明 |
 |---|---|
+| `host` | 监听地址（默认 `0.0.0.0`）；建议改成具体内网 IP，或 `127.0.0.1` 配合反向代理，减少暴露面 |
 | `port` | 面板监听端口（默认 8083），改后重启服务生效 |
 | `refresh` | 页面自动刷新间隔（2~600 秒，默认 5） |
 | `models_ttl` | 上游 `/v1/models` 查询缓存（60~86400 秒，默认 1800） |
