@@ -178,7 +178,7 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
   <div id="dBody" class="drawer-body"></div>
 </aside>
 
-<div id="mask" class="mask" onclick="if(event.target===this)closeConfig()">
+<div id="mask" class="mask">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
       <h2 data-i18n="cfgPanel">配置</h2>
@@ -514,6 +514,7 @@ function addRow(svc = {}) {
 
 async function openConfig() {
   configOpen = true;
+  window._maskAt = Date.now();
   $('#mask').classList.add('open');
   $('#cfgRows').innerHTML = '';
   const msg = $('#cfgMsg'); msg.textContent = ''; msg.style.color = '';
@@ -539,6 +540,9 @@ async function openConfig() {
   } catch (e) { msg.textContent = t('readFail') + e.message; }
 }
 function closeConfig() { configOpen = false; $('#mask').classList.remove('open'); tick(); }
+document.getElementById('mask').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget && Date.now() - (window._maskAt || 0) > 400) closeConfig();
+});
 function retryWithToken() {
   const v = ($('#cfgToken').value || '').trim();
   const msg = $('#cfgMsg');
