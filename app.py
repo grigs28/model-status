@@ -432,6 +432,8 @@ def _require_admin(request) -> None:
         raise HTTPException(403, "未配置 STATUS_TOKEN，配置接口已关闭（在 unit 里设置环境变量后重启）")
     given = _bearer(request)
     if not given or not hmac.compare_digest(given, STATUS_TOKEN.encode()):
+        client = request.client.host if request.client else "-"
+        print(f"[cfg] 拒绝配置请求 ip={client} token_len={len(given)}", flush=True)
         raise HTTPException(403, "令牌不正确")
 
 
