@@ -338,6 +338,14 @@ def _validate_config(payload) -> dict:
     if payload.get("title") is not None and not isinstance(payload["title"], str):
         raise HTTPException(400, "title 必须是字符串")
     out = {"title": payload.get("title") or "模型服务状态", "services": []}
+    if payload.get("port") is not None:
+        try:
+            port = int(payload["port"])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "port 必须是整数")
+        if not (1024 <= port <= 65535):
+            raise HTTPException(400, "port 需在 1024~65535 之间")
+        out["port"] = port
     for i, svc in enumerate(payload["services"]):
         if not isinstance(svc, dict):
             raise HTTPException(400, f"services[{i}] 必须是对象")
@@ -414,7 +422,16 @@ def get_config(request: Request):
         d = {k: sv[k] for k in ("name", "base", "note", "metrics") if k in sv}
         d["has_key"] = bool(sv.get("api_key"))
         out.append(d)
-    return {"title": cfg.get("title", "模型服务状态"), "services": out}
+    return {"title": cfg.get("title", "模型服务状态"),
+            "port": cfg.get("port", 8083), "services": out}
+
+
+@app.post("/api/admin/restart")
+def restart_service(request: Request):
+    """重启面板服务（改端口后生效）；--no-block 立即返回，前端再跳新端口"""
+    _require_admin(request)
+    subprocess.Popen(["systemctl", "restart", "--no-block", "model-status"])
+    return {"ok": True}
 
 
 @app.put("/api/config")

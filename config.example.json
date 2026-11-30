@@ -1,7 +1,19 @@
 {
   "title": "模型服务状态",
+  "port": 8083,
   "services": [
-    {"name": "Inkling-2-Mini", "base": "http://127.0.0.1:5563", "note": "GPU3 · qwen-3", "gpu": 3, "detail": "http://127.0.0.1:8082/api/status"},
-    {"name": "DeepSeek", "base": "https://api.deepseek.com/v1", "api_key": "sk-REPLACE_ME", "metrics": false}
+    {
+      "name": "Inkling-2-Mini",
+      "base": "http://127.0.0.1:5563",
+      "note": "GPU3 · qwen-3",
+      "gpu": 3,
+      "detail": "http://127.0.0.1:8082/api/status"
+    },
+    {
+      "name": "DeepSeek",
+      "base": "https://api.deepseek.com/v1",
+      "api_key": "sk-REPLACE_ME",
+      "metrics": false
+    }
   ]
 }

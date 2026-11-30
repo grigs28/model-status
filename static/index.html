@@ -189,6 +189,12 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
         <button class="btn" onclick="retryWithToken()" data-i18n="useToken">使用该令牌</button>
       </div>
     </div>
+    <div id="portRow" style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+      <span class="hint" data-i18n="portLabel">监听端口</span>
+      <input id="cfgPort" type="number" min="1024" max="65535" value="8083"
+             style="width:110px;padding:7px 9px;border:1px solid rgba(0,240,255,.22);background:rgba(0,240,255,.03);color:var(--ink);font:inherit;font-size:13px">
+      <span class="hint" data-i18n="portHint">修改后保存并重启生效</span>
+    </div>
     <div id="cfgRows"></div>
     <div class="cfg-foot">
       <button class="btn" onclick="addRow()" data-i18n="add">+ 添加服务</button>
@@ -214,6 +220,7 @@ const I18N = {
     cpuTier: 'CPU 层写入 / 读回', preempt: '抢占 / 拒绝', runningSince: '已运行', perReq: 'tokens/请求',
     cfgTitle: '配置监控的服务', cfgHint: '地址填 OpenAI 兼容的 base，例如 https://api.deepseek.com/v1；需要密钥的服务填 API Key。',
     tokenPh: '配置令牌 STATUS_TOKEN', useToken: '使用该令牌', add: '+ 添加服务', save: '保存',
+    portLabel: '监听端口', portHint: '修改后保存并重启生效', portAsk: '端口已修改，现在重启服务并跳转到新端口？', portRestarting: '正在重启，几秒后自动跳转到新端口…',
     namePh: '名称', basePh: 'base 地址 https://…', notePh: '备注', keyPh: 'API Key（可空）',
     keepKey: '保留原密钥', metrics: '指标', del: '删除', needToken: '需要配置令牌（见服务器 /root/model-status.token）',
     readFail: '读取配置失败：', needLoad: '还没有成功配置读取，不能保存', saved: '已保存',
@@ -236,6 +243,7 @@ const I18N = {
     cpuTier: 'CPU tier stored / loaded', preempt: 'Preemptions / rejections', runningSince: 'up', perReq: 'tokens/request',
     cfgTitle: 'Monitored services', cfgHint: 'Enter an OpenAI-compatible base URL, e.g. https://api.deepseek.com/v1. Fill API Key when required.',
     tokenPh: 'Config token STATUS_TOKEN', useToken: 'Use token', add: '+ Add service', save: 'Save',
+    portLabel: 'Listen port', portHint: 'save & restart to apply', portAsk: 'Port changed. Restart the service and jump to the new port?', portRestarting: 'Restarting… redirecting to the new port',
     namePh: 'Name', basePh: 'base URL https://…', notePh: 'Note', keyPh: 'API Key (optional)',
     keepKey: 'keep stored key', metrics: 'metrics', del: 'Delete', needToken: 'Config token required (see /root/model-status.token on the server)',
     readFail: 'Failed to read config: ', needLoad: 'Config not loaded yet — cannot save', saved: 'Saved',
@@ -480,6 +488,8 @@ async function openConfig() {
       return;
     }
     const d = await r.json();
+    $('#cfgPort').value = d.port || 8083;
+    window._cfgOldPort = d.port || 8083;
     (d.services || []).forEach(addRow);
     $('#tokenRow').style.display = 'block';
     cfgLoaded = true; $('#saveBtn').disabled = false;
@@ -502,14 +512,23 @@ async function saveConfig() {
     return o;
   }).filter(x => x.base);
   if (!services.length && !confirm(t('confirmDel'))) return;
+  const port = Math.max(1024, Math.min(65535, parseInt($('#cfgPort').value || '8083', 10)));
   try {
     const r = await fetch('/api/config', { method: 'PUT', headers: cfgHeaders({'Content-Type': 'application/json'}),
-      body: JSON.stringify({ title: 'Model Service Status', services }) });
+      body: JSON.stringify({ title: 'Model Service Status', port, services }) });
     if (r.status === 403) { $('#tokenRow').style.display = 'block'; msg.style.color = 'var(--red)'; msg.textContent = t('badToken'); return; }
     const d = await r.json();
     if (!r.ok) { msg.style.color = 'var(--red)'; msg.textContent = d.detail || t('saveFail'); return; }
     msg.style.color = 'var(--mint)'; msg.textContent = t('saved');
     tick();
+    const oldPort = window._cfgOldPort || 8083;
+    if (port !== oldPort && confirm(t('portAsk'))) {
+      try { await fetch('/api/admin/restart', { method: 'POST', headers: cfgHeaders() }); } catch (e) {}
+      msg.textContent = t('portRestarting');
+      setTimeout(() => {
+        location.href = location.protocol + '//' + location.hostname + ':' + port + '/';
+      }, 3000);
+    }
   } catch (e) { msg.style.color = 'var(--red)'; msg.textContent = t('saveFail') + e.message; }
 }
 

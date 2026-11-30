@@ -24,6 +24,7 @@ Single-page web UI, 5-second polling, bilingual (中文 / English).
 ```json
 {
   "title": "Model Service Status",
+  "port": 8083,
   "services": [
     { "name": "Inkling-2-Mini", "base": "http://127.0.0.1:5563",
       "note": "GPU3 · qwen-3", "gpu": 3,
@@ -36,6 +37,7 @@ Single-page web UI, 5-second polling, bilingual (中文 / English).
 
 | Field | Meaning |
 |---|---|
+| `port` | Panel listen port (default 8083). Restart the service to apply. |
 | `base` | OpenAI-compatible base URL. Both `…/v1` and `…` work (the client appends `/models` correctly). |
 | `api_key` | Sent as `Authorization: Bearer …` (needed for DeepSeek etc.). Never echoed back by the API. |
 | `metrics` | `false` to skip `/metrics`; third-party hosts are skipped automatically anyway. |
@@ -56,8 +58,7 @@ without typing — remove that line if you want it protected.
 
 ```bash
 pip install fastapi uvicorn
-STATUS_TOKEN=$(cat /root/model-status.token | cut -d= -f2) \
-  uvicorn app:app --host 0.0.0.0 --port 8083
+STATUS_TOKEN=$(cat /root/model-status.token | cut -d= -f2) ./run.sh   # 端口读 config.json 的 port
 ```
 
 or use the bundled unit `model-status.service`.
@@ -83,6 +84,7 @@ or use the bundled unit `model-status.service`.
 ```json
 {
   "title": "模型服务状态",
+  "port": 8083,
   "services": [
     { "name": "Inkling-2-Mini", "base": "http://127.0.0.1:5563",
       "note": "GPU3 · qwen-3", "gpu": 3,
@@ -95,6 +97,7 @@ or use the bundled unit `model-status.service`.
 
 | 字段 | 说明 |
 |---|---|
+| `port` | 面板监听端口（默认 8083），改后重启服务生效 |
 | `base` | OpenAI 兼容地址，带不带 `/v1` 都可以 |
 | `api_key` | 以 `Authorization: Bearer` 发送（DeepSeek 等需要）；接口不会回显 |
 | `metrics` | 设 `false` 不抓 `/metrics`；外部地址本来就会自动跳过 |
