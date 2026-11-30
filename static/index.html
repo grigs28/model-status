@@ -250,7 +250,7 @@ const I18N = {
     tokenPh: '配置令牌 STATUS_TOKEN', tokenEmpty: '请先在输入框粘贴令牌', useToken: '使用该令牌', add: '+ 添加服务', save: '保存',
     portLabel: '监听端口', portHint: '修改后保存并重启生效', portAsk: '端口已修改，现在重启服务并跳转到新端口？', portRestarting: '正在重启，几秒后自动跳转到新端口…',
     namePh: '名称', basePh: 'base 地址 https://…', notePh: '备注', keyPh: 'API Key（可空）',
-    keepKey: '保留原密钥', metrics: '指标', del: '删除', needToken: '需要配置令牌（见服务器 /root/model-status.token）',
+    keepKey: '保留原密钥', metrics: '指标', del: '删除', needToken: '令牌不正确：请粘贴 /root/model-status.token 里 TOKEN= 后面的值',
     readFail: '读取配置失败：', needLoad: '还没有成功配置读取，不能保存', saved: '已保存',
     saveFail: '保存失败：', badToken: '令牌不对或无权限', confirmDel: '这样会删除所有监控项，确定？',
     noSvc: '还没有配置任何服务，点右上角「配置」添加', loadFail: '读取失败：', detailFail: '详情接口不可用',
@@ -274,7 +274,7 @@ const I18N = {
     tokenPh: 'Config token STATUS_TOKEN', tokenEmpty: 'Paste the token first', useToken: 'Use token', add: '+ Add service', save: 'Save',
     portLabel: 'Listen port', portHint: 'save & restart to apply', portAsk: 'Port changed. Restart the service and jump to the new port?', portRestarting: 'Restarting… redirecting to the new port',
     namePh: 'Name', basePh: 'base URL https://…', notePh: 'Note', keyPh: 'API Key (optional)',
-    keepKey: 'keep stored key', metrics: 'metrics', del: 'Delete', needToken: 'Config token required (see /root/model-status.token on the server)',
+    keepKey: 'keep stored key', metrics: 'metrics', del: 'Delete', needToken: 'Invalid token: paste the value after TOKEN= in /root/model-status.token',
     readFail: 'Failed to read config: ', needLoad: 'Config not loaded yet — cannot save', saved: 'Saved',
     saveFail: 'Save failed: ', badToken: 'Bad token or no permission', confirmDel: 'This removes ALL services. Continue?',
     noSvc: 'No services configured — click “Configure” to add one', loadFail: 'Load failed: ', detailFail: 'detail endpoint unavailable',
@@ -516,18 +516,20 @@ async function openConfig() {
   configOpen = true;
   window._maskAt = Date.now();
   $('#mask').classList.add('open');
-  $('#cfgRows').innerHTML = '';
   const msg = $('#cfgMsg'); msg.textContent = ''; msg.style.color = '';
   cfgLoaded = false; $('#saveBtn').disabled = true;
-  $('#cfgToken').value = tokenGet();
+  const tk = $('#cfgToken');
+  if (tk && !tk.value) tk.value = tokenGet();   // 不覆盖用户正在输入的内容
   try {
     const r = await fetch('/api/config', {headers: cfgHeaders()});
     if (r.status === 403 || r.status === 401) {
       $('#tokenRow').style.display = 'block';
+      msg.style.color = 'var(--red)';
       msg.textContent = t('needToken');
-      return;
+      return;                       // 弹窗保持打开，可以继续输入令牌
     }
     const d = await r.json();
+    $('#cfgRows').innerHTML = '';
     const setVal = (sel, v) => { const e = $(sel); if (e) e.value = v; };
     setVal('#cfgPort', d.port || 8083);
     setVal('#cfgRefresh', d.refresh || 5);
