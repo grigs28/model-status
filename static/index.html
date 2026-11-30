@@ -140,6 +140,7 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
   background:rgba(0,240,255,.03);color:var(--ink);font:inherit;font-size:13px;min-width:0}
 .cfg-row input:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 12px rgba(0,240,255,.22)}
 .cfg-row label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);text-transform:uppercase}
+.cfg-sec-title{font:700 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--cyan);margin-bottom:9px}
 .cfg-foot{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}
 .msg{font-size:12.5px}
 .hint{font-size:12px;color:var(--muted)}
@@ -178,24 +179,31 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
 <div id="mask" class="mask" onclick="if(event.target===this)closeConfig()">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <h2 data-i18n="cfgTitle">配置监控的服务</h2>
+      <h2 data-i18n="cfgPanel">配置</h2>
       <button class="btn small" onclick="closeConfig()" data-i18n="close">关闭</button>
     </div>
-    <p class="hint" style="margin:4px 0 14px" data-i18n="cfgHint">地址填 OpenAI 兼容的 base，例如 https://api.deepseek.com/v1；需要密钥的服务填 API Key。</p>
-    <div id="tokenRow" style="display:none;margin-bottom:12px">
-      <div style="display:flex;gap:8px">
-        <input id="cfgToken" type="password" data-i18n-ph="tokenPh"
-               style="flex:1;padding:9px;border:1px solid rgba(0,240,255,.22);background:rgba(0,240,255,.03);color:var(--ink);font:inherit;font-size:13px">
-        <button class="btn" onclick="retryWithToken()" data-i18n="useToken">使用该令牌</button>
+    <div class="cfg-sec">
+      <div class="cfg-sec-title" data-i18n="portSec">启动端口</div>
+      <div id="portRow" style="display:flex;gap:10px;align-items:center">
+        <span class="hint" data-i18n="portLabel">监听端口</span>
+        <input id="cfgPort" type="number" min="1024" max="65535" value="8083"
+               style="width:110px;padding:7px 9px;border:1px solid rgba(0,240,255,.22);background:rgba(0,240,255,.03);color:var(--ink);font:inherit;font-size:13px">
+        <span class="hint" data-i18n="portHint">修改后保存并重启生效</span>
       </div>
     </div>
-    <div id="portRow" style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
-      <span class="hint" data-i18n="portLabel">监听端口</span>
-      <input id="cfgPort" type="number" min="1024" max="65535" value="8083"
-             style="width:110px;padding:7px 9px;border:1px solid rgba(0,240,255,.22);background:rgba(0,240,255,.03);color:var(--ink);font:inherit;font-size:13px">
-      <span class="hint" data-i18n="portHint">修改后保存并重启生效</span>
+
+    <div class="cfg-sec" style="border-top:1px solid rgba(0,240,255,.16);margin-top:14px;padding-top:12px">
+      <div class="cfg-sec-title" data-i18n="cfgTitle">配置监控的服务</div>
+      <p class="hint" style="margin:4px 0 14px" data-i18n="cfgHint">地址填 OpenAI 兼容的 base，例如 https://api.deepseek.com/v1；需要密钥的服务填 API Key。</p>
+      <div id="tokenRow" style="display:none;margin-bottom:12px">
+        <div style="display:flex;gap:8px">
+          <input id="cfgToken" type="password" data-i18n-ph="tokenPh"
+                 style="flex:1;padding:9px;border:1px solid rgba(0,240,255,.22);background:rgba(0,240,255,.03);color:var(--ink);font:inherit;font-size:13px">
+          <button class="btn" onclick="retryWithToken()" data-i18n="useToken">使用该令牌</button>
+        </div>
+      </div>
+      <div id="cfgRows"></div>
     </div>
-    <div id="cfgRows"></div>
     <div class="cfg-foot">
       <button class="btn" onclick="addRow()" data-i18n="add">+ 添加服务</button>
       <button id="saveBtn" class="btn primary" onclick="saveConfig()" disabled data-i18n="save">保存</button>
@@ -218,7 +226,7 @@ const I18N = {
     fin: '完成请求', genTok: '生成 tokens', promptTok: '输入 tokens', gpuCache: '· GPU 前缀缓存',
     cpuCache: '· CPU 缓存层', recompute: '· 实际重算', accTok: '草稿被接受',
     cpuTier: 'CPU 层写入 / 读回', preempt: '抢占 / 拒绝', runningSince: '已运行', perReq: 'tokens/请求',
-    cfgTitle: '配置监控的服务', cfgHint: '地址填 OpenAI 兼容的 base，例如 https://api.deepseek.com/v1；需要密钥的服务填 API Key。',
+    cfgPanel: '配置', portSec: '启动端口', cfgTitle: '配置监控的服务', cfgHint: '地址填 OpenAI 兼容的 base，例如 https://api.deepseek.com/v1；需要密钥的服务填 API Key。',
     tokenPh: '配置令牌 STATUS_TOKEN', useToken: '使用该令牌', add: '+ 添加服务', save: '保存',
     portLabel: '监听端口', portHint: '修改后保存并重启生效', portAsk: '端口已修改，现在重启服务并跳转到新端口？', portRestarting: '正在重启，几秒后自动跳转到新端口…',
     namePh: '名称', basePh: 'base 地址 https://…', notePh: '备注', keyPh: 'API Key（可空）',
@@ -241,7 +249,7 @@ const I18N = {
     fin: 'Finished', genTok: 'Generated tokens', promptTok: 'Prompt tokens', gpuCache: '· GPU prefix cache',
     cpuCache: '· CPU tier', recompute: '· Recomputed', accTok: 'Draft tokens accepted',
     cpuTier: 'CPU tier stored / loaded', preempt: 'Preemptions / rejections', runningSince: 'up', perReq: 'tokens/request',
-    cfgTitle: 'Monitored services', cfgHint: 'Enter an OpenAI-compatible base URL, e.g. https://api.deepseek.com/v1. Fill API Key when required.',
+    cfgPanel: 'Settings', portSec: 'Startup port', cfgTitle: 'Monitored services', cfgHint: 'Enter an OpenAI-compatible base URL, e.g. https://api.deepseek.com/v1. Fill API Key when required.',
     tokenPh: 'Config token STATUS_TOKEN', useToken: 'Use token', add: '+ Add service', save: 'Save',
     portLabel: 'Listen port', portHint: 'save & restart to apply', portAsk: 'Port changed. Restart the service and jump to the new port?', portRestarting: 'Restarting… redirecting to the new port',
     namePh: 'Name', basePh: 'base URL https://…', notePh: 'Note', keyPh: 'API Key (optional)',
