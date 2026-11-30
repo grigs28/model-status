@@ -270,12 +270,26 @@ def index():
     return HTMLResponse(html)
 
 
+def _internal_client(request: Request) -> bool:
+    """只对本机/内网来源开放余额与详情；公网来源一律拿不到"""
+    host = request.client.host if request.client else ""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private
+
+
 @app.get("/api/status")
 def status(request: Request):
     cfg = load_config()
     admin = _token_ok(request)
+    internal = _internal_client(request)
     return {"title": cfg.get("title", "模型服务状态"),
-            "services": [probe(s, idx, include_balance=True, include_detail=True, include_private=admin)
+            "services": [probe(s, idx,
+                               include_balance=(admin or internal),
+                               include_detail=(admin or internal),
+                               include_private=admin)
                          for idx, s in enumerate(cfg.get("services", []))]}
 
 
