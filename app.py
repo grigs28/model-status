@@ -39,7 +39,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 _last = {}   # name -> (ts, gen_total, prompt_total)
 _models_cache = {}   # (base, key) -> (ts, ok, models/err)
 _metrics_cache = {}  # (base, key) -> (ts, metrics, gen_per_s, prompt_per_s)
-MODELS_TTL = 60      # /v1/models 探测缓存：模型列表很少变，避免刷上游日志
+MODELS_TTL = 1800    # /v1/models 探测缓存：30 分钟一次，模型列表基本不变
 METRICS_TTL = 5      # /metrics 探测缓存
 _bal = {}    # name -> (ts, balance_total)
 _bal_cache = {}   # name -> (ts, payload)  余额调用缓存 600s
@@ -206,7 +206,7 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
     mkey = (base, svc.get("api_key", ""))
     mc = _models_cache.get(mkey)
     now_m = time.time()
-    if mc and now_m - mc[0] < (MODELS_TTL if mc[1] else 5):
+    if mc and now_m - mc[0] < (MODELS_TTL if mc[1] else 60):
         if not mc[1]:
             return fail("unreachable", mc[2])
         res["up"] = True
