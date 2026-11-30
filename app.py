@@ -178,6 +178,12 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
     if include_private:
         res["base"] = base
         res["note"] = svc.get("note", "")
+    # 端口不算敏感，公开给面板展示
+    try:
+        pu = urllib.parse.urlparse(base)
+        res["port"] = pu.port or (443 if pu.scheme == "https" else 80)
+    except Exception:  # noqa: BLE001
+        pass
 
     def fail(msg_public: str, msg_private: str):
         res["error"] = msg_private if include_private else msg_public

@@ -204,7 +204,7 @@ const I18N = {
   zh: {
     title: '模型服务', title2: '状态', configure: '配置', close: '关闭', details: '详情',
     connecting: '连接中', updated: '更新于', gen: '生成速度', prefill: '预填', kv: 'KV 占用',
-    running: '运行 / 排队', models: '模型', balance: '账户余额', spend: '消耗 / 小时', acct: '账户状态',
+    running: '运行 / 排队', models: '模型', port: '端口', balance: '账户余额', spend: '消耗 / 小时', acct: '账户状态',
     ok: '正常', low: '不足', linkDown: '链路断开', noResponse: '无响应',
     rt: '实时负载', latency: '延迟', total: '累计（自启动）', startup: '启动配置',
     rr: '运行中 / 排队', accept: '草稿接受率', gpu: 'GPU', ttft: '平均首字时间', queue: '· 其中排队',
@@ -226,7 +226,7 @@ const I18N = {
   en: {
     title: 'Model Service', title2: 'Status', configure: 'Configure', close: 'Close', details: 'Details',
     connecting: 'connecting', updated: 'Updated', gen: 'Generation', prefill: 'Prefill', kv: 'KV usage',
-    running: 'Running / Queued', models: 'Models', balance: 'Balance', spend: 'Spend / hour', acct: 'Account',
+    running: 'Running / Queued', models: 'Models', port: 'Port', balance: 'Balance', spend: 'Spend / hour', acct: 'Account',
     ok: 'OK', low: 'Low', linkDown: 'LINK DOWN', noResponse: 'no response',
     rt: 'Realtime', latency: 'Latency', total: 'Cumulative (since boot)', startup: 'Startup config',
     rr: 'Running / Queued', accept: 'Draft acceptance', gpu: 'GPU', ttft: 'Mean TTFT', queue: '· queue share',
@@ -374,7 +374,8 @@ function card(s, idx) {
 
   const models = (s.models || []).map(x => x.id + (x.max_len ? '（' + x.max_len.toLocaleString() + '）' : '')).join('、');
   const ml = el('div', 'models');
-  ml.textContent = (t('models') + ': ') + (models || '—');
+  const portTxt = s.port ? ' · ' + t('port') + ' ' + s.port : '';
+  ml.textContent = (t('models') + ': ') + (models || '—') + portTxt;
   c.append(ml);
   return c;
 }
