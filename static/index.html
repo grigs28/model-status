@@ -488,6 +488,7 @@ function openDrawer(s) {
 
 /* ── 配置弹窗 ── */
 let cfgLoaded = false;
+let configOpen = false;
 
 function addRow(svc = {}) {
   const box = el('div', 'cfg-row');
@@ -503,6 +504,7 @@ function addRow(svc = {}) {
 }
 
 async function openConfig() {
+  configOpen = true;
   $('#mask').classList.add('open');
   $('#cfgRows').innerHTML = '';
   const msg = $('#cfgMsg'); msg.textContent = ''; msg.style.color = '';
@@ -527,7 +529,7 @@ async function openConfig() {
     cfgLoaded = true; $('#saveBtn').disabled = false;
   } catch (e) { msg.textContent = t('readFail') + e.message; }
 }
-function closeConfig() { $('#mask').classList.remove('open'); }
+function closeConfig() { configOpen = false; $('#mask').classList.remove('open'); tick(); }
 function retryWithToken() {
   const v = ($('#cfgToken').value || '').trim();
   const msg = $('#cfgMsg');
@@ -577,6 +579,7 @@ async function saveConfig() {
 
 /* ── 轮询 ── */
 async function tick() {
+  if (configOpen) return;   // 配置弹窗打开时不刷新，避免把正在编辑的内容刷掉
   try {
     const r = await fetch('/api/status', { headers: cfgHeaders() });
     const d = await r.json();
