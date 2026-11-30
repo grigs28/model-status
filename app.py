@@ -37,6 +37,10 @@ async def security_headers(request, call_next):
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 _last = {}   # name -> (ts, gen_total, prompt_total)
+_models_cache = {}   # (base, key) -> (ts, ok, models/err)
+_metrics_cache = {}  # (base, key) -> (ts, metrics, gen_per_s, prompt_per_s)
+MODELS_TTL = 60      # /v1/models 探测缓存：模型列表很少变，避免刷上游日志
+METRICS_TTL = 5      # /metrics 探测缓存
 _bal = {}    # name -> (ts, balance_total)
 _bal_cache = {}   # name -> (ts, payload)  余额调用缓存 600s
 _gpu_cache = {}   # idx -> (ts, data)  GPU 指标缓存
@@ -198,12 +202,26 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
     host = (urllib.parse.urlparse(base).hostname or "").lower().rstrip(".")
 
     models_url = base + "/models" if base.rstrip("/").endswith("/v1") else base + "/v1/models"
-    try:
-        j = json.loads(http_get(models_url, api_key=svc.get("api_key", "")))
+    # /v1/models 探测结果缓存 15s：页面上多人轮询时不再每次都打到上游
+    mkey = (base, svc.get("api_key", ""))
+    mc = _models_cache.get(mkey)
+    now_m = time.time()
+    if mc and now_m - mc[0] < (MODELS_TTL if mc[1] else 5):
+        if not mc[1]:
+            return fail("unreachable", mc[2])
         res["up"] = True
-        res["models"] = [{"id": m.get("id"), "max_len": m.get("max_model_len")} for m in j.get("data", [])]
-    except Exception as e:  # noqa: BLE001
-        return fail("unreachable", f"{type(e).__name__}: {e}"[:160])
+        res["models"] = mc[2]
+    else:
+        try:
+            j = json.loads(http_get(models_url, api_key=svc.get("api_key", "")))
+            models = [{"id": m.get("id"), "max_len": m.get("max_model_len")} for m in j.get("data", [])]
+            _models_cache[mkey] = (now_m, True, models)
+            res["up"] = True
+            res["models"] = models
+        except Exception as e:  # noqa: BLE001
+            err = f"{type(e).__name__}: {e}"[:160]
+            _models_cache[mkey] = (now_m, False, err)
+            return fail("unreachable", err)
 
     # 只对本地/内网服务抓 /metrics
     is_local = host in ("localhost", "127.0.0.1", "::1")
@@ -214,21 +232,36 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
         except Exception:  # noqa: BLE001
             is_local = False
     if svc.get("metrics", True) and is_local:
-        try:
-            m = parse_metrics(http_get(base + "/metrics", timeout=3, api_key=svc.get("api_key", "")))
+        mkey2 = (base, svc.get("api_key", ""))
+        now_s = time.time()
+        mc2 = _metrics_cache.get(mkey2)
+        if mc2 and now_s - mc2[0] < METRICS_TTL:
+            m, gens, prompts = mc2[1], mc2[2], mc2[3]
             res["metrics"] = m
-            now = time.time()
-            prev = _last.get(name)
-            if prev and "gen_total" in m:
-                dt = now - prev[0]
-                if dt > 0.5:
-                    res["gen_per_s"] = max(0.0, (m.get("gen_total", 0) - prev[1]) / dt)
-                    res["prompt_per_s"] = max(0.0, (m.get("prompt_total", 0) - prev[2]) / dt)
-            if "gen_total" in m:
-                _last[name] = (now, m.get("gen_total", 0), m.get("prompt_total", 0))
             res["metrics_ok"] = bool(m)
-        except Exception:  # noqa: BLE001
-            res["metrics_ok"] = False
+            if gens is not None:
+                res["gen_per_s"] = gens
+                res["prompt_per_s"] = prompts
+        else:
+            try:
+                m = parse_metrics(http_get(base + "/metrics", timeout=3, api_key=svc.get("api_key", "")))
+                gens = prompts = None
+                prev = _last.get(name)
+                if prev and "gen_total" in m:
+                    dt = now_s - prev[0]
+                    if dt > 0.5:
+                        gens = max(0.0, (m.get("gen_total", 0) - prev[1]) / dt)
+                        prompts = max(0.0, (m.get("prompt_total", 0) - prev[2]) / dt)
+                if "gen_total" in m:
+                    _last[name] = (now_s, m.get("gen_total", 0), m.get("prompt_total", 0))
+                _metrics_cache[mkey2] = (now_s, m, gens, prompts)
+                res["metrics"] = m
+                res["metrics_ok"] = bool(m)
+                if gens is not None:
+                    res["gen_per_s"] = gens
+                    res["prompt_per_s"] = prompts
+            except Exception:  # noqa: BLE001
+                res["metrics_ok"] = False
 
     if svc.get("gpu") is not None:
         res["gpu"] = gpu_stats(svc.get("gpu"))
