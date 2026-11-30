@@ -63,6 +63,8 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}
 .dot.ok{background:var(--mint);box-shadow:0 0 10px var(--mint)}
 .dot.bad{background:var(--red);box-shadow:0 0 10px var(--red)}
+.card-tools{display:flex;gap:6px;align-items:center;flex:none}
+.refresh-btn{font-size:15px;line-height:1;padding:4px 8px}
 .card-sub{font:11.5px/1.4 var(--mono);color:var(--muted);word-break:break-all;letter-spacing:.04em}
 .ch-tag{font:700 10px/1 var(--mono);letter-spacing:.18em;color:var(--yellow);
   border:1px solid rgba(252,238,10,.55);padding:3px 6px 2px;
@@ -233,7 +235,7 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
 /* ── i18n ── */
 const I18N = {
   zh: {
-    title: '模型服务', title2: '状态', configure: '配置', close: '关闭', details: '详情',
+    title: '模型服务', title2: '状态', configure: '配置', close: '关闭', details: '详情', refreshTip: '手动刷新（清空缓存，重新查询上游）', refreshFail: '刷新失败：',
     connecting: '连接中', updated: '更新于', gen: '生成速度', prefill: '预填', kv: 'KV 占用',
     running: '运行 / 排队', models: '模型', port: '端口', balance: '账户余额', spend: '消耗 / 小时', acct: '账户状态',
     ok: '正常', low: '不足', linkDown: '链路断开', noResponse: '无响应',
@@ -257,7 +259,7 @@ const I18N = {
     language: 'EN'
   },
   en: {
-    title: 'Model Service', title2: 'Status', configure: 'Configure', close: 'Close', details: 'Details',
+    title: 'Model Service', title2: 'Status', configure: 'Configure', close: 'Close', details: 'Details', refreshTip: 'Refresh now (clear cache, re-query upstream)', refreshFail: 'Refresh failed: ',
     connecting: 'connecting', updated: 'Updated', gen: 'Generation', prefill: 'Prefill', kv: 'KV usage',
     running: 'Running / Queued', models: 'Models', port: 'Port', balance: 'Balance', spend: 'Spend / hour', acct: 'Account',
     ok: 'OK', low: 'Low', linkDown: 'LINK DOWN', noResponse: 'no response',
@@ -345,12 +347,19 @@ function card(s, idx) {
   sub.textContent = [s.gpu != null ? 'GPU ' + s.gpu : '', s.base || '', s.note || ''].filter(Boolean).join(' · ');
   title.append(nameRow, sub);
   head.append(title);
+  const tools = el('div', 'card-tools');
+  const rf = el('button', 'btn small refresh-btn');
+  rf.textContent = '↻';
+  rf.title = t('refreshTip');
+  rf.onclick = () => refreshService(s.name, rf);
+  tools.append(rf);
   if (s.detail) {
     const b = el('button', 'btn small');
     b.textContent = t('details');
     b.onclick = () => openDrawer(s);
-    head.append(b);
+    tools.append(b);
   }
+  head.append(tools);
   c.append(head);
 
   if (!s.up) {
@@ -575,6 +584,23 @@ async function saveConfig() {
       }, 3000);
     }
   } catch (e) { msg.style.color = 'var(--red)'; msg.textContent = t('saveFail') + e.message; }
+}
+
+async function refreshService(name, btn) {
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '…';
+  try {
+    const r = await fetch('/api/refresh/' + encodeURIComponent(name), { method: 'POST', headers: cfgHeaders() });
+    const d = await r.json();
+    if (!r.ok || d.ok === false) throw new Error(d.detail || ('HTTP ' + r.status));
+    await tick();
+  } catch (e) {
+    btn.title = t('refreshFail') + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
 }
 
 /* ── 轮询 ── */

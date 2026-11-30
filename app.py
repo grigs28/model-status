@@ -309,6 +309,28 @@ def index():
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
+_refresh_at = {}   # 服务名 -> 上次手动刷新时间
+
+
+@app.post("/api/refresh/{name}")
+def refresh_service(name: str):
+    """手动刷新一个服务：清空其缓存并立即重新探测（余额/详情也会重查）"""
+    cfg = load_config()
+    svc = next((x for x in cfg.get("services", []) if (x.get("name") or "") == name), None)
+    if not svc:
+        raise HTTPException(404, "没有这个服务")
+    now = time.time()
+    if now - _refresh_at.get(name, 0) < 5:
+        return {"ok": False, "detail": "刷新太频繁，5 秒后再试"}
+    _refresh_at[name] = now
+    base = (svc.get("base") or "").rstrip("/")
+    _models_cache.pop((base, svc.get("api_key", "")), None)
+    _metrics_cache.pop((base, svc.get("api_key", "")), None)
+    _bal_cache.pop(name, None)
+    _last.pop(name, None)
+    return {"ok": True, "service": probe(svc, include_balance=True, include_detail=True)}
+
+
 def _internal_client(request: Request) -> bool:
     """只对本机/内网来源开放余额与详情；公网来源一律拿不到"""
     host = request.client.host if request.client else ""
