@@ -515,10 +515,11 @@ async function openConfig() {
       return;
     }
     const d = await r.json();
-    $('#cfgPort').value = d.port || 8083;
-    $('#cfgRefresh').value = d.refresh || 5;
-    $('#cfgModelsTtl').value = d.models_ttl || 1800;
-    $('#cfgBalTtl').value = d.balance_ttl || 600;
+    const setVal = (sel, v) => { const e = $(sel); if (e) e.value = v; };
+    setVal('#cfgPort', d.port || 8083);
+    setVal('#cfgRefresh', d.refresh || 5);
+    setVal('#cfgModelsTtl', d.models_ttl || 1800);
+    setVal('#cfgBalTtl', d.balance_ttl || 600);
     window._cfgOldPort = d.port || 8083;
     (d.services || []).forEach(addRow);
     $('#tokenRow').style.display = 'block';
@@ -542,10 +543,11 @@ async function saveConfig() {
     return o;
   }).filter(x => x.base);
   if (!services.length && !confirm(t('confirmDel'))) return;
-  const port = Math.max(1024, Math.min(65535, parseInt($('#cfgPort').value || '8083', 10)));
-  const refresh = Math.max(2, Math.min(600, parseInt($('#cfgRefresh').value || '5', 10)));
-  const models_ttl = Math.max(60, Math.min(86400, parseInt($('#cfgModelsTtl').value || '1800', 10)));
-  const balance_ttl = Math.max(60, Math.min(86400, parseInt($('#cfgBalTtl').value || '600', 10)));
+  const val = (sel, dflt) => { const e = $(sel); return e ? e.value : dflt; };
+  const port = Math.max(1024, Math.min(65535, parseInt(val('#cfgPort', '8083') || '8083', 10)));
+  const refresh = Math.max(2, Math.min(600, parseInt(val('#cfgRefresh', '5') || '5', 10)));
+  const models_ttl = Math.max(60, Math.min(86400, parseInt(val('#cfgModelsTtl', '1800') || '1800', 10)));
+  const balance_ttl = Math.max(60, Math.min(86400, parseInt(val('#cfgBalTtl', '600') || '600', 10)));
   try {
     const r = await fetch('/api/config', { method: 'PUT', headers: cfgHeaders({'Content-Type': 'application/json'}),
       body: JSON.stringify({ title: 'Model Service Status', port, refresh, models_ttl, balance_ttl, services }) });

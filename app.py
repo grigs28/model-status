@@ -306,7 +306,7 @@ def index():
         html = html.replace("__STATUS_TOKEN__", STATUS_TOKEN)
     else:
         html = html.replace("__STATUS_TOKEN__", "")
-    return HTMLResponse(html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
 def _internal_client(request: Request) -> bool:
