@@ -309,26 +309,38 @@ def index():
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
-_refresh_at = {}   # 服务名 -> 上次手动刷新时间
+_refresh_at = {}      # (base, api_key) -> 上次手动刷新时间
+_refresh_lock = threading.Lock()
 
 
 @app.post("/api/refresh/{name}")
-def refresh_service(name: str):
-    """手动刷新一个服务：清空其缓存并立即重新探测（余额/详情也会重查）"""
+def refresh_service(name: str, request: Request):
+    """手动刷新一个服务：清空其缓存并立即重新探测。
+    余额/详情只回传给内网来源或持令牌的调用方；公网来源只得到 ok。"""
     cfg = load_config()
     svc = next((x for x in cfg.get("services", []) if (x.get("name") or "") == name), None)
     if not svc:
         raise HTTPException(404, "没有这个服务")
-    now = time.time()
-    if now - _refresh_at.get(name, 0) < 5:
-        return {"ok": False, "detail": "刷新太频繁，5 秒后再试"}
-    _refresh_at[name] = now
+    admin = _token_ok(request)
+    internal = _internal_client(request)
     base = (svc.get("base") or "").rstrip("/")
-    _models_cache.pop((base, svc.get("api_key", "")), None)
-    _metrics_cache.pop((base, svc.get("api_key", "")), None)
-    _bal_cache.pop(name, None)
-    _last.pop(name, None)
-    return {"ok": True, "service": probe(svc, include_balance=True, include_detail=True)}
+    ck = (base, svc.get("api_key", ""))
+    now = time.time()
+    # 按上游 (base, key) 限流，且检查与写入原子，避免并发绕过
+    with _refresh_lock:
+        if now - _refresh_at.get(ck, 0) < 5:
+            return {"ok": False, "detail": "刷新太频繁，5 秒后再试"}
+        _refresh_at[ck] = now
+    _models_cache.pop(ck, None)
+    _metrics_cache.pop(ck, None)
+    _bal_cache.pop(name, None)       # 只清结果缓存，保留 _bal 基线用于消耗计算
+    if not (admin or internal):
+        return {"ok": True}          # 公网来源不回传余额/详情
+    res = probe(svc, include_balance=True, include_detail=True,
+                include_private=admin,
+                models_ttl=int(cfg.get("models_ttl", 1800)),
+                balance_ttl=int(cfg.get("balance_ttl", 600)))
+    return {"ok": True, "service": res}
 
 
 def _internal_client(request: Request) -> bool:
