@@ -1,0 +1,15 @@
+[Unit]
+Description=模型服务状态面板 (8083)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/vLLM/model-status
+Environment=STATUS_TOKEN=change-me-token
+ExecStart=/opt/conda3/bin/python3 -m uvicorn app:app --host 0.0.0.0 --port 8083 --log-level warning
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
