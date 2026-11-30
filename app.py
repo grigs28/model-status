@@ -168,30 +168,36 @@ def _gpu_query(idx: int) -> dict | None:
         return None
 
 
-def probe(svc: dict, include_balance: bool = False, include_private: bool = False) -> dict:
-    name = svc.get("name") or svc.get("base")
+def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_private: bool = False) -> dict:
+    # 默认只构造公开字段；base/note/内部错误只有带令牌的调用方才拿得到
+    name = svc.get("name") or f"service-{idx + 1}"
     base = (svc.get("base") or "").rstrip("/")
-    res = {"name": name, "base": base, "note": svc.get("note", ""), "up": False,
-           "models": [], "error": "", "metrics": {}}
-    if not base:
-        res["error"] = "未配置 base"
+    res = {"name": name, "up": False, "models": [], "error": "", "metrics": {}}
+    if include_private:
+        res["base"] = base
+        res["note"] = svc.get("note", "")
+
+    def fail(msg_public: str, msg_private: str):
+        res["error"] = msg_private if include_private else msg_public
         return res
+
+    if not base:
+        return fail("not configured", "未配置 base")
     try:
         base = check_base(base)
     except ValueError as e:
-        res["error"] = str(e)
-        return res
+        return fail("invalid config", str(e))
     host = (urllib.parse.urlparse(base).hostname or "").lower().rstrip(".")
+
     models_url = base + "/models" if base.rstrip("/").endswith("/v1") else base + "/v1/models"
     try:
         j = json.loads(http_get(models_url, api_key=svc.get("api_key", "")))
         res["up"] = True
         res["models"] = [{"id": m.get("id"), "max_len": m.get("max_model_len")} for m in j.get("data", [])]
     except Exception as e:  # noqa: BLE001
-        res["error"] = f"{type(e).__name__}: {e}"[:160]
-        return res
+        return fail("unreachable", f"{type(e).__name__}: {e}"[:160])
 
-    # 只对本地/内网服务抓 /metrics；对外部厂商一律不发请求
+    # 只对本地/内网服务抓 /metrics
     is_local = host in ("localhost", "127.0.0.1", "::1")
     if not is_local:
         try:
@@ -215,6 +221,7 @@ def probe(svc: dict, include_balance: bool = False, include_private: bool = Fals
             res["metrics_ok"] = bool(m)
         except Exception:  # noqa: BLE001
             res["metrics_ok"] = False
+
     if svc.get("gpu") is not None:
         res["gpu"] = gpu_stats(svc.get("gpu"))
 
@@ -226,11 +233,6 @@ def probe(svc: dict, include_balance: bool = False, include_private: bool = Fals
         except Exception:  # noqa: BLE001
             res["detail_error"] = "详情接口不可用"
 
-    # 云服务余额（DeepSeek 提供 /user/balance）；只对已鉴权的调用方返回，且 60s 缓存
-    if not include_private:
-        # 匿名调用方看不到内网地址/备注
-        res.pop("base", None)
-        res.pop("note", None)
     key = svc.get("api_key", "")
     if include_balance and key and host == "api.deepseek.com":
         try:
@@ -241,8 +243,8 @@ def probe(svc: dict, include_balance: bool = False, include_private: bool = Fals
             bj = json.loads(http_get("https://api.deepseek.com/user/balance", api_key=key))
             info = (bj.get("balance_infos") or [{}])[0]
             total = float(info.get("total_balance") or 0)
-            res["balance"] = {"currency": info.get("currency") or "CNY",
-                              "total": total, "available": bool(bj.get("is_available"))}
+            res["balance"] = {"currency": info.get("currency") or "CNY", "total": total,
+                              "available": bool(bj.get("is_available"))}
             now = time.time()
             prev = _bal.get(name)
             if prev and now - prev[0] > 300:
@@ -271,8 +273,8 @@ def status(request: Request):
     cfg = load_config()
     admin = _token_ok(request)
     return {"title": cfg.get("title", "模型服务状态"),
-            "services": [probe(s, include_balance=admin, include_private=admin)
-                         for s in cfg.get("services", [])]}
+            "services": [probe(s, idx, include_balance=admin, include_private=admin)
+                         for idx, s in enumerate(cfg.get("services", []))]}
 
 
 def _validate_config(payload) -> dict:
