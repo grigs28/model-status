@@ -168,8 +168,10 @@ def _gpu_query(idx: int) -> dict | None:
         return None
 
 
-def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_private: bool = False) -> dict:
+def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_private: bool = False,
+          include_detail: bool = False) -> dict:
     # 默认只构造公开字段；base/note/内部错误只有带令牌的调用方才拿得到
+    # 余额与详情按需单独开放（内网面板需要展示）
     name = svc.get("name") or f"service-{idx + 1}"
     base = (svc.get("base") or "").rstrip("/")
     res = {"name": name, "up": False, "models": [], "error": "", "metrics": {}}
@@ -226,7 +228,7 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
         res["gpu"] = gpu_stats(svc.get("gpu"))
 
     det = svc.get("detail")
-    if det and include_private:
+    if det and include_detail:
         try:
             check_base(det)
             res["detail"] = json.loads(http_get(det, timeout=3))
@@ -273,7 +275,7 @@ def status(request: Request):
     cfg = load_config()
     admin = _token_ok(request)
     return {"title": cfg.get("title", "模型服务状态"),
-            "services": [probe(s, idx, include_balance=admin, include_private=admin)
+            "services": [probe(s, idx, include_balance=True, include_detail=True, include_private=admin)
                          for idx, s in enumerate(cfg.get("services", []))]}
 
 
