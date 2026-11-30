@@ -111,8 +111,7 @@ or use the bundled unit `model-status.service`.
 
 ```bash
 pip install fastapi uvicorn
-STATUS_TOKEN=$(cat /root/model-status.token | cut -d= -f2) \
-  uvicorn app:app --host 0.0.0.0 --port 8083
+STATUS_TOKEN=$(cat /root/model-status.token | cut -d= -f2) ./run.sh   # 端口读 config.json 的 port
 ```
 
 或直接用 `model-status.service`。
