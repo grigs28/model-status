@@ -262,7 +262,8 @@ function toggleLang() {
 /* ── 工具 ── */
 const $ = s => document.querySelector(s);
 const DEFAULT_TOKEN = '__STATUS_TOKEN__';   // 由服务端渲染时注入，静态文件里不含真实令牌
-const tokenGet = () => localStorage.getItem('ms_token') || DEFAULT_TOKEN;
+const _DT = (DEFAULT_TOKEN && !DEFAULT_TOKEN.startsWith('__')) ? DEFAULT_TOKEN : '';
+const tokenGet = () => localStorage.getItem('ms_token') || _DT;
 const tokenSet = v => v ? localStorage.setItem('ms_token', v) : localStorage.removeItem('ms_token');
 const cfgHeaders = (extra = {}) => { const h = {...extra}; if (tokenGet()) h['Authorization'] = 'Bearer ' + tokenGet(); return h; };
 const fmt = n => n == null ? '—' : (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString() : n.toFixed(1));

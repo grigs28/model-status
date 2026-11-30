@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG = BASE_DIR / "config.json"
 STATUS_TOKEN = os.environ.get("STATUS_TOKEN", "").strip()   # 配置了则 /api/config 需要 Bearer
+INLINE_TOKEN = os.environ.get("INLINE_TOKEN", "0") == "1"    # 1 = 把令牌注入首页（风险自担）
 MAX_BODY = 1 << 20                                          # 单次抓取最多读 1MB
 
 app = FastAPI(title="模型服务状态")
@@ -71,6 +72,8 @@ def check_base(url: str) -> str:
         raise ValueError(f"无法解析主机：{e}")
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
         cgnat = ip in ipaddress.ip_network("100.64.0.0/10")
         if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved or cgnat:
             raise ValueError(f"禁止访问该地址：{ip}")
@@ -99,8 +102,8 @@ def http_get(url: str, timeout: float = 2.5, api_key: str = "") -> str:
             peer = r.fp.raw._sock.getpeername()[0]
         except Exception:  # noqa: BLE001
             peer = None
-        if peer and peer not in allowed:
-            raise ValueError(f"对端地址不在允许范围：{peer}")
+        if peer is None or peer not in allowed:
+            raise ValueError("无法确认对端地址")
         return r.read(MAX_BODY).decode("utf-8", "ignore")
 
 
@@ -224,6 +227,10 @@ def probe(svc: dict, include_balance: bool = False, include_private: bool = Fals
             res["detail_error"] = "详情接口不可用"
 
     # 云服务余额（DeepSeek 提供 /user/balance）；只对已鉴权的调用方返回，且 60s 缓存
+    if not include_private:
+        # 匿名调用方看不到内网地址/备注
+        res.pop("base", None)
+        res.pop("note", None)
     key = svc.get("api_key", "")
     if include_balance and key and host == "api.deepseek.com":
         try:
@@ -252,7 +259,10 @@ def probe(svc: dict, include_balance: bool = False, include_private: bool = Fals
 def index():
     # 令牌不写死在静态文件里（仓库可能公开），由服务端在渲染时注入
     html = (BASE_DIR / "static" / "index.html").read_text("utf-8")
-    html = html.replace("__STATUS_TOKEN__", STATUS_TOKEN)
+    if INLINE_TOKEN and STATUS_TOKEN:
+        html = html.replace("__STATUS_TOKEN__", STATUS_TOKEN)
+    else:
+        html = html.replace("__STATUS_TOKEN__", "")
     return HTMLResponse(html)
 
 
