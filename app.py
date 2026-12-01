@@ -501,10 +501,16 @@ def put_config(payload: dict, request: Request):
     old = load_config()
     old_by = {(o.get("name"), o.get("base")): o for o in old.get("services", []) if isinstance(o, dict)}
     for item in cfg["services"]:
-        if not item.get("api_key"):
-            o = old_by.get((item.get("name"), item["base"]))
-            if o and o.get("api_key"):
-                item["api_key"] = o["api_key"]
+        o = old_by.get((item.get("name"), item["base"]))
+        if not o:
+            continue
+        # 前端配置弹窗只提交 name/base/note/metrics，detail/gpu/api_key 要按旧配置继承，避免保存后丢字段
+        if not item.get("api_key") and o.get("api_key"):
+            item["api_key"] = o["api_key"]
+        if not item.get("detail") and o.get("detail"):
+            item["detail"] = o["detail"]
+        if item.get("gpu") is None and o.get("gpu") is not None:
+            item["gpu"] = o["gpu"]
     tmp = CONFIG.with_suffix(".tmp")
     data = json.dumps(cfg, ensure_ascii=False, indent=2).encode()
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
