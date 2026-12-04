@@ -173,8 +173,7 @@ def _gpu_query(idx: int) -> dict | None:
 
 
 def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_private: bool = False,
-          include_detail: bool = False, models_ttl: int = 1800, balance_ttl: int = 600,
-          metrics_ttl: float = 5.0) -> dict:
+          include_detail: bool = False, models_ttl: int = 1800, balance_ttl: int = 600) -> dict:
     # 默认只构造公开字段；base/note/内部错误只有带令牌的调用方才拿得到
     # 余额与详情按需单独开放（内网面板需要展示）
     name = svc.get("name") or f"service-{idx + 1}"
@@ -241,7 +240,7 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
         mkey2 = (base, svc.get("api_key", ""))
         now_s = time.time()
         mc2 = _metrics_cache.get(mkey2)
-        if mc2 and now_s - mc2[0] < max(1.0, float(metrics_ttl or METRICS_TTL)):
+        if mc2 and now_s - mc2[0] < METRICS_TTL:
             m, gens, prompts = mc2[1], mc2[2], mc2[3]
             res["metrics"] = m
             res["metrics_ok"] = bool(m)
@@ -345,8 +344,7 @@ def refresh_service(name: str, request: Request):
     res = probe(svc, include_balance=True, include_detail=True,
                 include_private=admin,
                 models_ttl=int(cfg.get("models_ttl", 1800)),
-                balance_ttl=int(cfg.get("balance_ttl", 600)),
-                metrics_ttl=cfg.get("refresh", 5))
+                balance_ttl=int(cfg.get("balance_ttl", 600)))
     return {"ok": True, "service": res}
 
 
@@ -367,8 +365,6 @@ def status(request: Request):
     internal = _internal_client(request)
     models_ttl = int(cfg.get("models_ttl", 1800))
     balance_ttl = int(cfg.get("balance_ttl", 600))
-    # /metrics 采集间隔跟随「刷新间隔」：页面 5 秒刷一次，就不会更快去打上游
-    metrics_ttl = max(2, min(600, int(cfg.get("refresh", 5))))
     return {"title": cfg.get("title", "模型服务状态"),
             "refresh": cfg.get("refresh", 5),
             "services": [probe(s, idx,
@@ -376,8 +372,7 @@ def status(request: Request):
                                include_detail=(admin or internal),
                                include_private=admin,
                                models_ttl=models_ttl,
-                               balance_ttl=balance_ttl,
-                               metrics_ttl=metrics_ttl)
+                               balance_ttl=balance_ttl)
                          for idx, s in enumerate(cfg.get("services", []))]}
 
 
