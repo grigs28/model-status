@@ -103,6 +103,7 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
 .cap{display:flex;justify-content:space-between;font:11px/1.5 var(--mono);color:var(--muted);margin-top:6px;letter-spacing:.04em}
 .models{margin-top:13px;padding-top:10px;border-top:1px dashed rgba(0,240,255,.18);
   font:12px/1.6 var(--mono);color:var(--muted);word-break:break-all}
+.loadline{margin-top:11px;font:13px/1.5 var(--mono);color:var(--ink);letter-spacing:.03em;word-break:break-all}
 .down-msg{margin-top:15px;font-size:13px;color:var(--red);word-break:break-all}
 .g-ok{color:var(--mint)}.g-warn{color:var(--yellow)}.g-bad{color:var(--red)}
 .g-ok::before,.g-warn::before,.g-bad::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
@@ -255,6 +256,7 @@ const I18N = {
     saveFail: '保存失败：', badToken: '令牌不对或无权限', confirmDel: '这样会删除所有监控项，确定？',
     noSvc: '还没有配置任何服务，点右上角「配置」添加', loadFail: '读取失败：', detailFail: '详情接口不可用',
     note: '颜色阈值参考 MLPerf 服务器场景（TTFT ≤ 2s、TPOT ≤ 200ms）与交互场景（TTFT ≤ 450ms、TPOT ≤ 40ms）；KV ≤70% 绿、≤90% 黄；草稿接受率 ≥50% 绿、≥35% 黄；排队 0 绿、≤2 黄。tok/s 与批次、上下文强相关，不着色。',
+    kindImage: '图像', kindTts: '语音', gpuUtil: 'GPU 利用率', unavailable: '不可用',
     hrs: '小时', min: '分钟', sec: '秒', ms: '毫秒', gb: 'GB', status: '状态',
     language: 'EN'
   },
@@ -279,6 +281,7 @@ const I18N = {
     saveFail: 'Save failed: ', badToken: 'Bad token or no permission', confirmDel: 'This removes ALL services. Continue?',
     noSvc: 'No services configured — click “Configure” to add one', loadFail: 'Load failed: ', detailFail: 'detail endpoint unavailable',
     note: 'Color thresholds follow MLPerf server SLOs (TTFT ≤ 2s, TPOT ≤ 200ms) and interactive SLOs (TTFT ≤ 450ms, TPOT ≤ 40ms); KV ≤70% green, ≤90% amber; draft acceptance ≥50% green, ≥35% amber; queue 0 green, ≤2 amber. tok/s depends on batch and context, so it is not colored.',
+    kindImage: 'Image', kindTts: 'TTS', gpuUtil: 'GPU util', unavailable: 'unavailable',
     hrs: 'h', min: 'min', sec: 's', ms: 'ms', gb: 'GB', status: 'status',
     language: '中文'
   }
@@ -425,6 +428,121 @@ function card(s, idx) {
   return c;
 }
 
+/* ── 合并卡片（group：图像 + 语音同卡） ── */
+function kindLabel(k){ return k === 'tts' ? t('kindTts') : t('kindImage'); }
+function loadedModelOf(s){
+  if(!s || !s.up) return t('unavailable');
+  const d = s.detail || {};
+  return (s.kind === 'tts' ? (d.resident || d.hot) : d.loaded) || '—';
+}
+function kvBarHtml(pct){
+  const segs = 20, on = Math.round(pct / 100 * segs);
+  const lvl = pct >= 90 ? 'bad' : pct >= 70 ? 'warn' : '';
+  let segsHtml = '';
+  for (let i = 0; i < segs; i++) segsHtml += '<div class="seg' + (i < on ? ' on ' + lvl : '') + '"></div>';
+  return '<div class="kv-row"><div class="seg-meter" style="flex:1;margin-top:0">' + segsHtml +
+    '</div><span class="kv-pct ' + lvl + '">KV ' + pct.toFixed(0) + '%</span></div>';
+}
+function groupCard(grp, idx){
+  const members = grp.members;
+  const primary = members[0];
+  const allUp = members.every(m => m.up);
+  const c = el('div', 'card ' + (allUp ? 'up' : 'down'));
+  const head = el('div', 'card-head');
+  const title = el('div', 'card-title');
+  const nameRow = el('div', 'card-name');
+  const ch = el('span', 'ch-tag');
+  ch.textContent = 'CH-' + String((idx || 0) + 1).padStart(2, '0');
+  nameRow.append(ch, el('span', 'dot ' + (allUp ? 'ok' : 'bad')), document.createTextNode(grp.name));
+  const sub = el('div', 'card-sub');
+  sub.textContent = [primary.gpu != null ? 'GPU ' + primary.gpu : '', primary.base || '',
+                     primary.note || ''].filter(Boolean).join(' · ');
+  title.append(nameRow, sub);
+  head.append(title);
+  const tools = el('div', 'card-tools');
+  const rf = el('button', 'btn small refresh-btn');
+  rf.textContent = '↻';
+  rf.title = t('refreshTip');
+  rf.onclick = () => refreshService(primary.name, rf);
+  tools.append(rf);
+  members.forEach((m, i) => {
+    if (!m.detail) return;
+    const b = el('button', 'btn small');
+    b.textContent = i === 0 ? t('details') : kindLabel(m.kind) + t('details');
+    b.onclick = () => openDrawer(m);
+    tools.append(b);
+  });
+  head.append(tools);
+  c.append(head);
+
+  if (!allUp) {
+    const e = el('div', 'down-msg');
+    e.textContent = members.filter(m => !m.up)
+      .map(m => kindLabel(m.kind) + ' ' + (m.error || t('noResponse'))).join('；');
+    c.append(e);
+    return c;
+  }
+
+  // 当前加载的模型：图像 xxx / 语音 xxx
+  const line = el('div', 'loadline');
+  line.textContent = members.map(m => kindLabel(m.kind) + ' ' + loadedModelOf(m)).join(' / ');
+  c.append(line);
+
+  const img = members.find(m => m.kind !== 'tts') || primary;
+  const tts = members.find(m => m.kind === 'tts') || null;
+  const imgLive = ((img.detail || {}).live) || {};
+  const ttsLive = ((tts && tts.detail || {}).live) || {};
+  const gpu = members.map(m => m.gpu).find(g => g) || null;
+  const m = primary.metrics || {};
+  const hasMetrics = ['running', 'waiting', 'kv', 'gen_total'].some(k => m[k] != null);
+
+  // 主指标：有 metrics 用 tok/s；拿不到就显示 GPU 利用率
+  const main = el('div', 'main-metric');
+  const left = el('div');
+  const num = el('div', 'num');
+  const cap = el('div', 'num-cap');
+  if (hasMetrics) {
+    num.innerHTML = `${Math.round(primary.gen_per_s || 0)}<span class="u">tok/s</span>`;
+    cap.textContent = t('gen');
+  } else if (gpu) {
+    num.innerHTML = `${Math.round(gpu.util || 0)}<span class="u">%</span>`;
+    cap.textContent = t('gpuUtil');
+  } else {
+    num.textContent = '—';
+    cap.textContent = t('gpuUtil');
+  }
+  left.append(num, cap);
+  main.append(left);
+  c.append(main);
+
+  const ln = live => `${Math.round(live.running || 0)} / ${Math.round(live.waiting || 0)}`;
+  const kvRaw = (imgLive.kv != null) ? imgLive.kv : (ttsLive.kv != null ? ttsLive.kv : 0);
+  const kvPct = Math.max(0, Math.min(100, kvRaw * 100));
+  const stats = el('div', 'stat-row');
+  const st = (v, label) => `<div class="stat"><b>${v}</b><span>${esc(label)}</span></div>`;
+  stats.innerHTML =
+    st(ln(imgLive), kindLabel('image') + ' ' + t('running')) +
+    (tts ? st(ln(ttsLive), kindLabel('tts') + ' ' + t('running')) : '') +
+    st(kvPct.toFixed(0) + '%', t('kv'));
+  c.append(stats);
+
+  c.insertAdjacentHTML('beforeend', kvBarHtml(kvPct));
+
+  if (gpu) {
+    const cap2 = el('div', 'cap');
+    cap2.innerHTML = `<span>${(gpu.used_mib / 1024).toFixed(1)} / ${(gpu.total_mib / 1024).toFixed(0)} ${t('gb')}</span>
+      <span>${gpu.util.toFixed(0)}% · ${gpu.temp_c.toFixed(0)}℃ · ${gpu.power_w.toFixed(0)}W</span>`;
+    c.append(cap2);
+  }
+
+  const list = arr => (arr || []).map(x => x.id).join('、') || '—';
+  const ml = el('div', 'models');
+  ml.textContent = kindLabel('image') + ' ' + t('models') + ': ' + list(img.models) +
+    (tts ? ' · ' + kindLabel('tts') + ' ' + t('models') + ': ' + list(tts.models) : '');
+  c.append(ml);
+  return c;
+}
+
 /* ── 详情抽屉 ── */
 function closeDrawer() { $('#drawer').classList.remove('open'); $('#drawer').setAttribute('aria-hidden', 'true'); drawerScene = null; }
 
@@ -442,50 +560,80 @@ function openDrawer(s) {
   P.push(`<div class="hint" style="margin-bottom:16px;font-family:var(--mono);font-size:11.5px">
     ${esc(d.model || s.name)} · ${Number(d.max_model_len || 0).toLocaleString()} ${esc(t('perReq'))} · ${esc(d.version || '—')} · ${esc(t('runningSince'))} ${esc(upStr)}</div>`);
 
-  const tiles = [
-    { lbl: t('tGen'), val: Math.round(live.decode || 0), unit: 'tok/s' },
-    { lbl: t('tPre'), val: Math.round(live.prefill || 0), unit: 'tok/s' },
-    { lbl: t('tTTFT'), val: (c.ttft_s || 0).toFixed(2), unit: t('sec'), cls: grade(c.ttft_s || 0, 1, 3, false) },
-    { lbl: t('tKV'), val: ((live.kv || 0) * 100).toFixed(0), unit: '%', cls: grade((live.kv || 0) * 100, 70, 90, false) },
-  ];
-  P.push('<div class="d-hero">' + tiles.map(x =>
-    `<div class="d-tile"><div class="val ${x.cls || ''}">${esc(x.val)}<span class="unit">${esc(x.unit)}</span></div>
-     <div class="lbl">${esc(x.lbl)}</div></div>`).join('') + '</div>');
+  // 只渲染取得到值的指标：没有 metrics 的服务（ImageHub/TTS 网关）不出现 0 tok/s 之类的空行
+  const tiles = [];
+  if ((live.decode || 0) > 0)
+    tiles.push({ lbl: t('tGen'), val: Math.round(live.decode), unit: 'tok/s' });
+  if ((live.prefill || 0) > 0)
+    tiles.push({ lbl: t('tPre'), val: Math.round(live.prefill), unit: 'tok/s' });
+  if ((c.ttft_s || 0) > 0)
+    tiles.push({ lbl: t('tTTFT'), val: c.ttft_s.toFixed(2), unit: t('sec'), cls: grade(c.ttft_s, 1, 3, false) });
+  if (live.kv != null)
+    tiles.push({ lbl: t('tKV'), val: (live.kv * 100).toFixed(0), unit: '%', cls: grade(live.kv * 100, 70, 90, false) });
+  if (tiles.length)
+    P.push('<div class="d-hero">' + tiles.map(x =>
+      `<div class="d-tile"><div class="val ${x.cls || ''}">${esc(x.val)}<span class="unit">${esc(x.unit)}</span></div>
+       <div class="lbl">${esc(x.lbl)}</div></div>`).join('') + '</div>');
+
+  // KV 进度条
+  if (live.kv != null)
+    P.push(kvBarHtml(Math.max(0, Math.min(100, live.kv * 100))));
 
   const row = (k, v, cls) => `<div class="d-row"><span class="k">${esc(k)}</span><span class="v ${cls || ''}">${esc(v)}</span></div>`;
 
   P.push(`<div class="d-sec">${esc(t('rt'))}</div>`);
   P.push(row(t('rr'), `${live.running || 0} / ${live.waiting || 0}`, grade(live.waiting || 0, 0, 2, false)));
-  P.push(row(t('accept'), ((live.acceptance || 0) * 100).toFixed(0) + '%', grade((live.acceptance || 0) * 100, 50, 35, true)));
-  P.push(row(t('gpu'), s.gpu ? `${(s.gpu.used_mib / 1024).toFixed(1)} / ${(s.gpu.total_mib / 1024).toFixed(0)} ${t('gb')} · ${s.gpu.util.toFixed(0)}% · ${s.gpu.temp_c.toFixed(0)}℃ · ${s.gpu.power_w.toFixed(0)}W` : (d.detail_error ? t('detailFail') : '—')));
+  if ((live.acceptance || 0) > 0)
+    P.push(row(t('accept'), (live.acceptance * 100).toFixed(0) + '%', grade(live.acceptance * 100, 50, 35, true)));
+  if (s.gpu)
+    P.push(row(t('gpu'), `${(s.gpu.used_mib / 1024).toFixed(1)} / ${(s.gpu.total_mib / 1024).toFixed(0)} ${t('gb')} · ${s.gpu.util.toFixed(0)}% · ${s.gpu.temp_c.toFixed(0)}℃ · ${s.gpu.power_w.toFixed(0)}W`));
 
-  P.push(`<div class="d-sec">${esc(t('latency'))}</div>`);
-  P.push(row(t('ttft'), `${(c.ttft_s || 0).toFixed(2)} ${t('sec')}`, grade(c.ttft_s || 0, 1, 3, false)));
-  P.push(row(t('queue'), `${(c.queue_s || 0).toFixed(2)} ${t('sec')} (${qShare.toFixed(0)}%)`, grade(qShare, 20, 60, false)));
-  P.push(row(t('tpot'), `${((c.itl_s || 0) * 1000).toFixed(1)} ${t('ms')}`, grade((c.itl_s || 0) * 1000, 40, 100, false)));
+  const lat = [];
+  if ((c.ttft_s || 0) > 0)
+    lat.push(row(t('ttft'), `${c.ttft_s.toFixed(2)} ${t('sec')}`, grade(c.ttft_s, 1, 3, false)));
+  if ((c.queue_s || 0) > 0)
+    lat.push(row(t('queue'), `${c.queue_s.toFixed(2)} ${t('sec')} (${qShare.toFixed(0)}%)`, grade(qShare, 20, 60, false)));
+  if ((c.itl_s || 0) > 0)
+    lat.push(row(t('tpot'), `${(c.itl_s * 1000).toFixed(1)} ${t('ms')}`, grade(c.itl_s * 1000, 40, 100, false)));
+  if (lat.length) {
+    P.push(`<div class="d-sec">${esc(t('latency'))}</div>`);
+    P.push(...lat);
+  }
 
-  P.push(`<div class="d-sec">${esc(t('total'))}</div>`);
-  P.push(row(t('fin'), `${finishedTotal.toLocaleString()}  ${f.stop || 0} / ${f.length || 0}`));
-  P.push(row(t('genTok'), (c.generated || 0).toLocaleString()));
-  P.push(row(t('promptTok'), (c.prompt || 0).toLocaleString()));
-  P.push(row(t('gpuCache'), `${(c.gpu_hits || 0).toLocaleString()}（${pct(c.gpu_hits, c.prompt)}）`));
-  P.push(row(t('cpuCache'), `${(c.cpu_hits || 0).toLocaleString()}（${pct(c.cpu_hits, c.prompt)}）`));
-  P.push(row(t('recompute'), `${(c.computed || 0).toLocaleString()}（${pct(c.computed, c.prompt)}）`));
-  P.push(row(t('accTok'), `${(c.accepted || 0).toLocaleString()}（${pct(c.accepted, c.verified)}）`));
-  P.push(row(t('cpuTier'), `${gib(c.offload_stored || 0)} / ${gib(c.offload_loaded || 0)}`));
-  P.push(row(t('preempt'), `${c.preemptions || 0} / ${c.rejected || 0}`));
+  const total = [];
+  if (c.finished)
+    total.push(row(t('fin'), `${finishedTotal.toLocaleString()}  ${f.stop || 0} / ${f.length || 0}`));
+  if ((c.generated || 0) > 0) total.push(row(t('genTok'), c.generated.toLocaleString()));
+  if ((c.prompt || 0) > 0) total.push(row(t('promptTok'), c.prompt.toLocaleString()));
+  if ((c.gpu_hits || 0) > 0)
+    total.push(row(t('gpuCache'), `${c.gpu_hits.toLocaleString()}（${pct(c.gpu_hits, c.prompt)}）`));
+  if ((c.cpu_hits || 0) > 0)
+    total.push(row(t('cpuCache'), `${c.cpu_hits.toLocaleString()}（${pct(c.cpu_hits, c.prompt)}）`));
+  if ((c.computed || 0) > 0)
+    total.push(row(t('recompute'), `${c.computed.toLocaleString()}（${pct(c.computed, c.prompt)}）`));
+  if ((c.accepted || 0) > 0)
+    total.push(row(t('accTok'), `${c.accepted.toLocaleString()}（${pct(c.accepted, c.verified)}）`));
+  if ((c.offload_stored || 0) > 0 || (c.offload_loaded || 0) > 0)
+    total.push(row(t('cpuTier'), `${gib(c.offload_stored || 0)} / ${gib(c.offload_loaded || 0)}`));
+  if ((c.preemptions || 0) > 0 || (c.rejected || 0) > 0)
+    total.push(row(t('preempt'), `${c.preemptions || 0} / ${c.rejected || 0}`));
+  if (total.length) {
+    P.push(`<div class="d-sec">${esc(t('total'))}</div>`);
+    P.push(...total);
+  }
 
-  const chips = [
-    `${LANG === 'zh' ? '并发' : 'seqs'} ${st.max_seqs || '—'}`,
-    `${LANG === 'zh' ? '预填分块' : 'prefill chunk'} ${st.nbt || '—'}`,
-    `${LANG === 'zh' ? '长提示' : 'long prompt'} ${st.long_prefill || '—'}`,
-    `KV ${st.kv_dtype || '—'}（${LANG === 'zh' ? '预留' : 'reserve'} ${st.keep_free_gib || '—'} GiB）`,
-    `CPU tier ${st.offload_gib || '—'} GiB`,
-    `GPU ${LANG === 'zh' ? '上限' : 'cap'} ${st.gpu_util || '—'}`,
-  ];
-  if (st.spec) chips.push(`${LANG === 'zh' ? '投机' : 'spec'} ${st.spec.method} × ${st.spec.num_speculative_tokens}`);
-  P.push(`<div class="d-sec">${esc(t('startup'))}</div><div class="chips">` +
-    chips.map(x => `<span class="chip">${esc(x)}</span>`).join('') + '</div>');
+  const chips = [];
+  if (st.max_seqs != null) chips.push(`${LANG === 'zh' ? '并发' : 'seqs'} ${st.max_seqs}`);
+  if (st.nbt != null) chips.push(`${LANG === 'zh' ? '预填分块' : 'prefill chunk'} ${st.nbt}`);
+  if (st.long_prefill != null) chips.push(`${LANG === 'zh' ? '长提示' : 'long prompt'} ${st.long_prefill}`);
+  if (st.kv_dtype != null) chips.push(`KV ${st.kv_dtype}`);
+  if (st.offload_gib != null) chips.push(`CPU tier ${st.offload_gib} GiB`);
+  if (st.gpu_util != null) chips.push(`GPU ${LANG === 'zh' ? '上限' : 'cap'} ${st.gpu_util}`);
+  if (st.spec && st.spec.method)
+    chips.push(`${LANG === 'zh' ? '投机' : 'spec'} ${st.spec.method} × ${st.spec.num_speculative_tokens}`);
+  if (chips.length)
+    P.push(`<div class="d-sec">${esc(t('startup'))}</div><div class="chips">` +
+      chips.map(x => `<span class="chip">${esc(x)}</span>`).join('') + '</div>');
 
   P.push(`<div class="d-note">${esc(t('note'))}</div>`);
 
@@ -622,12 +770,19 @@ async function tick() {
     }
     const g = $('#grid'); g.innerHTML = '';
     lastServices = d.services || [];
-    lastServices.forEach((s, idx) => {
+    // 按 group 合并成一张卡片；没有 group 的照旧一服务一卡
+    const groups = [], byGroup = {};
+    lastServices.forEach(s => {
       if (s.up && s.gen_per_s != null) {
         const h = history[s.name] || (history[s.name] = []);
         h.push(s.gen_per_s); if (h.length > 40) h.shift();
       }
-      g.append(card(s, idx));
+      if (!s.group) { groups.push({ name: s.name, members: [s] }); return; }
+      if (!byGroup[s.group]) { byGroup[s.group] = { name: s.group, members: [] }; groups.push(byGroup[s.group]); }
+      byGroup[s.group].members.push(s);
+    });
+    groups.forEach((grp, idx) => {
+      g.append(grp.members.length > 1 ? groupCard(grp, idx) : card(grp.members[0], idx));
     });
     if (!lastServices.length) {
       const e = el('div', 'hint'); e.textContent = t('noSvc'); g.append(e);

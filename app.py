@@ -179,6 +179,11 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
     name = svc.get("name") or f"service-{idx + 1}"
     base = (svc.get("base") or "").rstrip("/")
     res = {"name": name, "up": False, "models": [], "error": "", "metrics": {}}
+    # 分组与类型只用于展示（多服务合并成一张卡片），不算敏感信息
+    if svc.get("group"):
+        res["group"] = svc["group"]
+    if svc.get("kind"):
+        res["kind"] = svc["kind"]
     if include_private:
         res["base"] = base
         res["note"] = svc.get("note", "")
@@ -417,11 +422,15 @@ def _validate_config(payload) -> dict:
             if not isinstance(svc["api_key"], str):
                 raise HTTPException(400, f"services[{i}].api_key 必须是字符串")
             item["api_key"] = svc["api_key"]
-        for k in ("name", "note"):
+        for k in ("name", "note", "group"):
             if svc.get(k) is not None:
-                if not isinstance(svc[k], str):
-                    raise HTTPException(400, f"services[{i}].{k} 必须是字符串")
+                if not isinstance(svc[k], str) or len(svc[k]) > 60:
+                    raise HTTPException(400, f"services[{i}].{k} 必须是不超过 60 字的字符串")
                 item[k] = svc[k]
+        if svc.get("kind") is not None:
+            if svc["kind"] not in ("image", "tts"):
+                raise HTTPException(400, f"services[{i}].kind 只能是 image 或 tts")
+            item["kind"] = svc["kind"]
         if svc.get("metrics") is False:
             item["metrics"] = False
         if svc.get("detail"):
@@ -511,6 +520,9 @@ def put_config(payload: dict, request: Request):
             item["detail"] = o["detail"]
         if item.get("gpu") is None and o.get("gpu") is not None:
             item["gpu"] = o["gpu"]
+        for k in ("group", "kind"):
+            if not item.get(k) and o.get(k):
+                item[k] = o[k]
     tmp = CONFIG.with_suffix(".tmp")
     data = json.dumps(cfg, ensure_ascii=False, indent=2).encode()
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
