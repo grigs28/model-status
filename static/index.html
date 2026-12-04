@@ -256,7 +256,7 @@ const I18N = {
     saveFail: '保存失败：', badToken: '令牌不对或无权限', confirmDel: '这样会删除所有监控项，确定？',
     noSvc: '还没有配置任何服务，点右上角「配置」添加', loadFail: '读取失败：', detailFail: '详情接口不可用',
     note: '颜色阈值参考 MLPerf 服务器场景（TTFT ≤ 2s、TPOT ≤ 200ms）与交互场景（TTFT ≤ 450ms、TPOT ≤ 40ms）；KV ≤70% 绿、≤90% 黄；草稿接受率 ≥50% 绿、≥35% 黄；排队 0 绿、≤2 黄。tok/s 与批次、上下文强相关，不着色。',
-    kindImage: '图像', kindTts: '语音', gpuUtil: 'GPU 利用率', unavailable: '不可用',
+    kindImage: '图像', kindTts: '语音', gpuUtil: 'GPU 利用率', unavailable: '不可用', unloaded: '未加载',
     hrs: '小时', min: '分钟', sec: '秒', ms: '毫秒', gb: 'GB', status: '状态',
     language: 'EN'
   },
@@ -281,7 +281,7 @@ const I18N = {
     saveFail: 'Save failed: ', badToken: 'Bad token or no permission', confirmDel: 'This removes ALL services. Continue?',
     noSvc: 'No services configured — click “Configure” to add one', loadFail: 'Load failed: ', detailFail: 'detail endpoint unavailable',
     note: 'Color thresholds follow MLPerf server SLOs (TTFT ≤ 2s, TPOT ≤ 200ms) and interactive SLOs (TTFT ≤ 450ms, TPOT ≤ 40ms); KV ≤70% green, ≤90% amber; draft acceptance ≥50% green, ≥35% amber; queue 0 green, ≤2 amber. tok/s depends on batch and context, so it is not colored.',
-    kindImage: 'Image', kindTts: 'TTS', gpuUtil: 'GPU util', unavailable: 'unavailable',
+    kindImage: 'Image', kindTts: 'TTS', gpuUtil: 'GPU util', unavailable: 'unavailable', unloaded: 'not loaded',
     hrs: 'h', min: 'min', sec: 's', ms: 'ms', gb: 'GB', status: 'status',
     language: '中文'
   }
@@ -433,7 +433,7 @@ function kindLabel(k){ return k === 'tts' ? t('kindTts') : t('kindImage'); }
 function loadedModelOf(s){
   if(!s || !s.up) return t('unavailable');
   const d = s.detail || {};
-  return (s.kind === 'tts' ? (d.resident || d.hot) : d.loaded) || '—';
+  return (s.kind === 'tts' ? (d.resident || d.hot) : d.loaded) || t('unloaded');
 }
 function kvBarHtml(pct){
   const segs = 20, on = Math.round(pct / 100 * segs);
