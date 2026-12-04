@@ -74,7 +74,7 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
   40%{transform:translate(1.5px,0);text-shadow:-2px 0 var(--magenta),2px 0 var(--cyan)}
   60%{transform:translate(-1px,0);text-shadow:1px 0 var(--cyan),-1px 0 var(--magenta)}100%{transform:translate(0);text-shadow:none}}
 .card:hover .card-name,.card:focus-within .card-name{animation:glitch .32s steps(2,end) 1}
-.main-metric{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:0;margin:16px 0 2px}
+.main-metric{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:14px;margin:16px 0 2px}
 .main-metric > :first-child{grid-column:1 / 2}
 .num{font:700 36px/1 var(--mono);letter-spacing:-.02em;color:var(--yellow);
   text-shadow:0 0 16px rgba(252,238,10,.4);font-variant-numeric:tabular-nums}
@@ -496,7 +496,8 @@ function groupCard(grp, idx){
   const m = primary.metrics || {};
   const hasMetrics = ['running', 'waiting', 'kv', 'gen_total'].some(k => m[k] != null);
 
-  // 主指标：有 metrics 用 tok/s；拿不到就显示 GPU 利用率
+  // 主指标与统计同一行并列：GPU 利用率 / 图像 运行·排队 / 语音 运行·排队
+  const ln = live => `${Math.round(live.running || 0)} / ${Math.round(live.waiting || 0)}`;
   const main = el('div', 'main-metric');
   const left = el('div');
   const num = el('div', 'num');
@@ -513,18 +514,17 @@ function groupCard(grp, idx){
   }
   left.append(num, cap);
   main.append(left);
+  const statCell = (v, label) => {
+    const d = el('div', 'stat');
+    d.innerHTML = `<b>${v}</b><span>${esc(label)}</span>`;
+    return d;
+  };
+  main.append(statCell(ln(imgLive), kindLabel('image') + ' ' + t('running')));
+  if (tts) main.append(statCell(ln(ttsLive), kindLabel('tts') + ' ' + t('running')));
   c.append(main);
 
-  const ln = live => `${Math.round(live.running || 0)} / ${Math.round(live.waiting || 0)}`;
   const kvRaw = (imgLive.kv != null) ? imgLive.kv : (ttsLive.kv != null ? ttsLive.kv : 0);
   const kvPct = Math.max(0, Math.min(100, kvRaw * 100));
-  const stats = el('div', 'stat-row');
-  const st = (v, label) => `<div class="stat"><b>${v}</b><span>${esc(label)}</span></div>`;
-  stats.innerHTML =
-    st(ln(imgLive), kindLabel('image') + ' ' + t('running')) +
-    (tts ? st(ln(ttsLive), kindLabel('tts') + ' ' + t('running')) : '') +
-    st(kvPct.toFixed(0) + '%', t('kv'));
-  c.append(stats);
 
   c.insertAdjacentHTML('beforeend', kvBarHtml(kvPct));
 
