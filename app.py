@@ -270,7 +270,7 @@ def probe(svc: dict, idx: int = 0, include_balance: bool = False, include_privat
     if det and include_detail:
         try:
             check_base(det)
-            res["detail"] = json.loads(http_get(det, timeout=3))
+            res["detail"] = json.loads(http_get(det, timeout=3, api_key=svc.get("api_key", "")))
         except Exception:  # noqa: BLE001
             res["detail_error"] = "详情接口不可用"
 
