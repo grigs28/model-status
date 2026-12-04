@@ -197,7 +197,7 @@ h1 .slash{color:var(--yellow);text-shadow:0 0 14px rgba(252,238,10,.55)}
         <span class="hint" data-i18n="refreshLabel">刷新间隔（秒）</span>
         <input id="cfgRefresh" type="number" min="2" max="600" value="5"
                style="width:110px;padding:7px 9px;border:1px solid rgba(0,240,255,.22);background:rgba(0,240,255,.03);color:var(--ink);font:inherit;font-size:13px">
-        <span class="hint" data-i18n="refreshHint">页面自动刷新频率，2~600 秒</span>
+        <span class="hint" data-i18n="refreshHint">页面自动刷新频率，同时决定 /metrics 采集间隔，2~600 秒</span>
       </div>
       <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
         <span class="hint" data-i18n="modelsTtlLabel">模型列表查询间隔（秒）</span>
@@ -246,7 +246,7 @@ const I18N = {
     fin: '完成请求', genTok: '生成 tokens', promptTok: '输入 tokens', gpuCache: '· GPU 前缀缓存',
     cpuCache: '· CPU 缓存层', recompute: '· 实际重算', accTok: '草稿被接受',
     cpuTier: 'CPU 层写入 / 读回', preempt: '抢占 / 拒绝', runningSince: '已运行', perReq: 'tokens/请求',
-    cfgPanel: '配置', portSec: '启动端口', refreshLabel: '刷新间隔（秒）', refreshHint: '页面自动刷新频率，2~600 秒',
+    cfgPanel: '配置', portSec: '启动端口', refreshLabel: '刷新间隔（秒）', refreshHint: '页面自动刷新频率，同时决定 /metrics 采集间隔，2~600 秒',
     modelsTtlLabel: '模型列表查询间隔（秒）', balTtlLabel: '余额查询间隔（秒）', ttlHint: '服务端缓存时间，60~86400 秒', cfgTitle: '配置监控的服务', cfgHint: '地址填 OpenAI 兼容的 base，例如 https://api.deepseek.com/v1；需要密钥的服务填 API Key。',
     tokenPh: '配置令牌 STATUS_TOKEN', tokenEmpty: '请先在输入框粘贴令牌', useToken: '使用该令牌', add: '+ 添加服务', save: '保存',
     portLabel: '监听端口', portHint: '修改后保存并重启生效', portAsk: '端口已修改，现在重启服务并跳转到新端口？', portRestarting: '正在重启，几秒后自动跳转到新端口…',
@@ -271,7 +271,7 @@ const I18N = {
     fin: 'Finished', genTok: 'Generated tokens', promptTok: 'Prompt tokens', gpuCache: '· GPU prefix cache',
     cpuCache: '· CPU tier', recompute: '· Recomputed', accTok: 'Draft tokens accepted',
     cpuTier: 'CPU tier stored / loaded', preempt: 'Preemptions / rejections', runningSince: 'up', perReq: 'tokens/request',
-    cfgPanel: 'Settings', portSec: 'Startup port', refreshLabel: 'Refresh interval (s)', refreshHint: 'Auto refresh, 2-600 s',
+    cfgPanel: 'Settings', portSec: 'Startup port', refreshLabel: 'Refresh interval (s)', refreshHint: 'Auto refresh and the /metrics poll interval, 2-600 s',
     modelsTtlLabel: 'Models query interval (s)', balTtlLabel: 'Balance query interval (s)', ttlHint: 'Server-side cache, 60-86400 s', cfgTitle: 'Monitored services', cfgHint: 'Enter an OpenAI-compatible base URL, e.g. https://api.deepseek.com/v1. Fill API Key when required.',
     tokenPh: 'Config token STATUS_TOKEN', tokenEmpty: 'Paste the token first', useToken: 'Use token', add: '+ Add service', save: 'Save',
     portLabel: 'Listen port', portHint: 'save & restart to apply', portAsk: 'Port changed. Restart the service and jump to the new port?', portRestarting: 'Restarting… redirecting to the new port',
